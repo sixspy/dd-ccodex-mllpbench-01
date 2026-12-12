@@ -56,6 +56,18 @@
         body: JSON.stringify({ text: text, source_facility: facility || "LAB" }),
       });
     },
+    ingestBytes: function (b64, facility) {
+      return request("/api/ingest/bytes", {
+        method: "POST",
+        body: JSON.stringify({ b64: b64, source_facility: facility || "LAB" }),
+      });
+    },
+    ingestPreview: function (b64) {
+      return request("/api/ingest/preview", {
+        method: "POST",
+        body: JSON.stringify({ b64: b64 }),
+      });
+    },
     ingestSample: function () {
       return request("/api/ingest/sample_oru", { method: "POST", body: "{}" });
     },

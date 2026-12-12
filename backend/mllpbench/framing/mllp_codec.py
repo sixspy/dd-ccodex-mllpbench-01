@@ -56,7 +56,11 @@ def unwrap_single(buffer: bytes) -> tuple[MllpFrame, bytes]:
 
 
 def unwrap_lenient(buffer: bytes) -> tuple[MllpFrame | None, bytes, list[str]]:
-    """宽松扫描：无起始块时返回警告而不抛错（供诊断台展示）。"""
+    """宽松扫描：无起始块时返回警告而不抛错（供诊断台展示）。
+
+    注意：``missing_sb`` 属帧界硬伤而非可忽略提示，调用方必须让
+    ``frame_complete`` 为 False，禁止在入站预览挂齐套绿标。
+    """
     warnings: list[str] = []
     if not buffer:
         return None, b"", warnings
@@ -69,3 +73,15 @@ def unwrap_lenient(buffer: bytes) -> tuple[MllpFrame | None, bytes, list[str]]:
     except MllpFrameError as err:
         warnings.append(str(err))
         return None, buffer, warnings
+
+
+def frame_is_complete(buffer: bytes) -> bool:
+    """严格齐套判定：必须 SB 起、EB（可随 CR）止，且 SB 内载荷可界定。"""
+    if not buffer or buffer[0] != SB:
+        return False
+    try:
+        frame, rest = unwrap_single(buffer)
+    except MllpFrameError:
+        return False
+    # SB 起、EB 止且解出整帧即齐套；允许尾部还有后续帧字节。
+    return frame is not None and len(frame.raw) >= 3

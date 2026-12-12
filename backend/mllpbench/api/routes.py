@@ -156,11 +156,28 @@ def create_app() -> FastAPI:
         raw = base64.b64decode(body.b64.encode("ascii"))
         pipe = IngestPipeline(get_store())
         reports = pipe.ingest_bytes(raw, source_facility=body.source_facility)
+        preview = pipe.preview_bytes(raw)
+        # 两册独立核算：正式落地册增量与拒收廊增量分别给出，杜绝假绿。
+        landed = sum(1 for item in reports if item.status in ("landed", "in_transit"))
+        rejected = sum(1 for item in reports if item.status == "rejected")
         return {
             "ok": True,
             "reports": [item.__dict__ for item in reports],
             "hex_preview": hex_dump(raw, max_bytes=256),
+            "frame_preview": preview,
+            "tally": {
+                "landed_delta": landed,
+                "rejected_delta": rejected,
+                "headless_fragments": preview["headless_fragments"],
+                "frame_complete": preview["frame_complete"],
+            },
         }
+
+    @app.post("/api/ingest/preview")
+    def ingest_preview(body: IngestBytesBody, user: dict = Depends(require_user)):
+        raw = base64.b64decode(body.b64.encode("ascii"))
+        pipe = IngestPipeline(get_store())
+        return {"ok": True, **pipe.preview_bytes(raw)}
 
     @app.post("/api/ingest/sample_oru")
     def ingest_sample(user: dict = Depends(require_user)):
